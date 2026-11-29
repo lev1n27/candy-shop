@@ -2,6 +2,7 @@
   const data = window.CANDY_DATA;
   const storageKey = "sweet-bag-cart-v1";
   let memoryCart = [];
+  let serverCart = false;
   let noticeTimer;
 
   function formatPrice(value) {
@@ -42,6 +43,38 @@
     updateCartCount();
   }
 
+  async function syncServerCart() {
+    try {
+      const response = await fetch("/api/cart");
+      if (response.status === 401) {
+        serverCart = false;
+        return;
+      }
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+      serverCart = true;
+      writeCart(result.items || []);
+    } catch (error) {
+      notify("Не удалось загрузить серверную корзину.");
+    }
+  }
+
+  async function syncCartMutation(url, options) {
+    if (!serverCart) return;
+    try {
+      const response = await fetch(url, options);
+      const result = await response.json();
+      if (!response.ok) {
+        if (response.status === 401) serverCart = false;
+        throw new Error(result.error || "Не удалось обновить серверную корзину.");
+      }
+      writeCart(result.items || []);
+      window.dispatchEvent(new CustomEvent("candynotificationsrefresh"));
+    } catch (error) {
+      notify(error.message);
+    }
+  }
+
   function addSet(setId, weight = 250, quantity = 1) {
     const set = getSet(setId);
     if (!set) return;
@@ -52,34 +85,61 @@
     else cart.push({ key, type: "set", setId, weight: Number(weight), quantity });
     writeCart(cart);
     notify(`«${set.name}» добавлен в корзину.`);
+    void syncCartMutation("/api/cart/items", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "set", setId, weight: Number(weight), quantity }),
+    });
   }
 
   function addMix(mix) {
     const cart = readCart();
     const key = `mix:${Date.now()}:${Math.random().toString(16).slice(2)}`;
-    cart.push({ key, type: "mix", quantity: 1, ...mix });
+    const item = { key, type: "mix", quantity: 1, ...mix };
+    cart.push(item);
     writeCart(cart);
     notify("Ваш микс добавлен в корзину.");
+    void syncCartMutation("/api/cart/items", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(item),
+    });
   }
 
   function updateQuantity(key, quantity) {
     const cart = readCart();
     const item = cart.find((entry) => entry.key === key);
     if (!item) return;
-    if (quantity <= 0) writeCart(cart.filter((entry) => entry.key !== key));
+    const nextQuantity = Math.max(0, Math.min(quantity, 20));
+    if (nextQuantity === 0) writeCart(cart.filter((entry) => entry.key !== key));
     else {
-      item.quantity = Math.min(quantity, 20);
+      item.quantity = nextQuantity;
       writeCart(cart);
     }
+    void syncCartMutation(`/api/cart/items/${encodeURIComponent(key)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ quantity: nextQuantity }),
+    });
   }
 
   function removeItem(key) {
     writeCart(readCart().filter((item) => item.key !== key));
+    void syncCartMutation(`/api/cart/items/${encodeURIComponent(key)}`, { method: "DELETE" });
   }
 
   function clearCart() {
     writeCart([]);
+    void syncCartMutation("/api/cart", { method: "DELETE" });
   }
+
+  window.addEventListener("candyauthchange", (event) => {
+    const hadServerCart = serverCart;
+    serverCart = event.detail.authenticated;
+    if (serverCart) void syncServerCart();
+    else if (hadServerCart) writeCart([]);
+  });
+  void syncServerCart();
 
   function updateCartCount() {
     const count = readCart().reduce((sum, item) => sum + item.quantity, 0);

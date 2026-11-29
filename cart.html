@@ -28,6 +28,7 @@
   <script src="assets/js/store.js" defer></script>
   <script src="assets/js/chat.js" defer></script>
   <script src="assets/js/site.js" defer></script>
+  <script src="assets/js/account.js" defer></script>
   <script src="assets/js/cart.js" defer></script>
 </head>
 <body id="page-top" tabindex="-1">
@@ -62,11 +63,18 @@
             <label class="field"><span>Телефон *</span><input type="tel" name="phone" placeholder="+7 (999) 000-00-00" minlength="10" autocomplete="tel" required></label>
           </div>
           <fieldset class="delivery-picker"><legend>Способ получения</legend><label><input type="radio" name="delivery" value="courier" checked><span><b>Доставка курьером</b><small>По Москве, завтра с 12:00 до 21:00</small></span></label><label><input type="radio" name="delivery" value="pickup"><span><b>Самовывоз</b><small>Никольская, 10, сегодня через 2 часа</small></span></label></fieldset>
+          <fieldset class="delivery-picker payment-picker"><legend>Способ оплаты</legend><label><input type="radio" name="paymentMethod" value="card_on_delivery" checked><span><b>Картой при получении</b><small>Курьеру или в точке самовывоза</small></span></label><label><input type="radio" name="paymentMethod" value="cash"><span><b>Наличными</b><small>При получении заказа</small></span></label><label><input type="radio" name="paymentMethod" value="card_online"><span><b>Картой онлайн</b><small>Ввести данные банковской карты</small></span></label></fieldset>
+          <div class="card-payment" data-card-payment hidden>
+            <h3>Данные карты</h3>
+            <label class="field"><span>Номер карты *</span><input type="text" name="cardNumber" placeholder="0000 0000 0000 0000" inputmode="numeric" autocomplete="cc-number" maxlength="19" disabled></label>
+            <label class="field"><span>Имя владельца *</span><input type="text" name="cardHolder" placeholder="IVAN PETROV" autocomplete="cc-name" minlength="3" maxlength="100" disabled></label>
+            <div class="card-payment__row"><label class="field"><span>Срок действия *</span><input type="text" name="cardExpiry" placeholder="ММ/ГГ" inputmode="numeric" autocomplete="cc-exp" maxlength="5" disabled></label><label class="field"><span>CVV *</span><input type="password" name="cardCvv" placeholder="123" inputmode="numeric" autocomplete="cc-csc" minlength="3" maxlength="4" disabled></label></div>
+          </div>
           <label class="field" data-address-field><span>Адрес доставки *</span><input type="text" name="address" placeholder="Улица, дом, квартира" minlength="5" autocomplete="street-address" required></label>
-          <label class="field"><span>Комментарий к заказу</span><textarea name="comment" rows="3" maxlength="500" placeholder="Например, нужна открытка или звонок за час"></textarea></label>
+          <label class="field"><span>Комментарий к заказу</span><textarea name="comment" rows="3" maxlength="500" placeholder="Например, домофон 42 или звонок за час"></textarea></label>
           <label class="checkbox-field"><input type="checkbox" name="agreement" required><span>Согласен на обработку данных для оформления заказа</span></label>
           <button class="button button--primary button--large" type="submit">Оформить заказ <span data-checkout-total></span></button>
-          <p class="checkout__note">Это демонстрационный магазин: заказ сохраняется только на этой странице, оплата не списывается.</p>
+          <p class="checkout__note">Это демонстрационный магазин: заказ сохраняется на сервере, оплата не списывается.</p>
         </form>
       </div>
       <div class="order-success" data-order-success hidden><span class="order-success__mark" aria-hidden="true">✓</span><p class="eyebrow">Заказ принят</p><h2>Сладкое уже в пути к сборке!</h2><p data-order-success-text></p><a class="button button--primary" href="catalog.html">Выбрать ещё сладости</a></div>

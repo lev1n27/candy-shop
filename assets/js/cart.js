@@ -185,6 +185,26 @@
     });
   });
 
+  const cardPayment = checkoutForm.querySelector("[data-card-payment]");
+  const cardNumber = checkoutForm.elements.cardNumber;
+  const cardHolder = checkoutForm.elements.cardHolder;
+  const cardExpiry = checkoutForm.elements.cardExpiry;
+  const cardCvv = checkoutForm.elements.cardCvv;
+  const cardFields = [cardNumber, cardHolder, cardExpiry, cardCvv];
+
+  function updatePaymentFields() {
+    const isOnline = checkoutForm.elements.paymentMethod.value === "card_online";
+    cardPayment.hidden = !isOnline;
+    cardFields.forEach((field) => {
+      field.disabled = !isOnline;
+      field.required = isOnline;
+      if (!isOnline) field.setCustomValidity("");
+    });
+  }
+
+  checkoutForm.elements.paymentMethod.forEach((radio) => radio.addEventListener("change", updatePaymentFields));
+  updatePaymentFields();
+
   const checkoutError = checkoutForm.querySelector("[data-checkout-error]");
   checkoutForm.querySelectorAll("input, textarea").forEach((field) => {
     field.addEventListener("input", () => {
@@ -210,15 +230,66 @@
     phoneInput.value = formatted;
   });
 
-  checkoutForm.addEventListener("submit", (event) => {
+  cardNumber.addEventListener("input", () => {
+    const digits = cardNumber.value.replace(/\D/g, "").slice(0, 16);
+    cardNumber.value = digits.replace(/(.{4})/g, "$1 ").trim();
+  });
+  cardExpiry.addEventListener("input", () => {
+    const digits = cardExpiry.value.replace(/\D/g, "").slice(0, 4);
+    cardExpiry.value = digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits;
+  });
+  cardCvv.addEventListener("input", () => {
+    cardCvv.value = cardCvv.value.replace(/\D/g, "").slice(0, 4);
+  });
+  cardHolder.addEventListener("input", () => {
+    cardHolder.value = cardHolder.value.toLocaleUpperCase("en");
+  });
+
+  function cardNumberIsValid(value) {
+    const digits = value.replace(/\D/g, "");
+    if (digits.length !== 16) return false;
+    let sum = 0;
+    digits.split("").reverse().forEach((character, index) => {
+      let digit = Number(character);
+      if (index % 2 === 1) {
+        digit *= 2;
+        if (digit > 9) digit -= 9;
+      }
+      sum += digit;
+    });
+    return sum % 10 === 0;
+  }
+
+  function cardExpiryIsValid(value) {
+    const match = value.match(/^(0[1-9]|1[0-2])\/(\d{2})$/);
+    if (!match) return false;
+    const year = 2000 + Number(match[2]);
+    const month = Number(match[1]);
+    return new Date(year, month, 1) > new Date();
+  }
+
+  function cardBrand(digits) {
+    if (digits.startsWith("4")) return "visa";
+    if (/^2|^5/.test(digits)) return "mastercard";
+    if (/^220[0-4]/.test(digits)) return "mir";
+    return "card";
+  }
+
+  checkoutForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     const digits = phoneInput.value.replace(/\D/g, "");
+    const isOnline = checkoutForm.elements.paymentMethod.value === "card_online";
     phoneInput.setCustomValidity(digits.length === 11 ? "" : "Введите полный номер телефона.");
+    if (isOnline) {
+      cardNumber.setCustomValidity(cardNumberIsValid(cardNumber.value) ? "" : "Проверьте номер карты.");
+      cardExpiry.setCustomValidity(cardExpiryIsValid(cardExpiry.value) ? "" : "Введите будущий срок в формате ММ/ГГ.");
+      cardCvv.setCustomValidity(/^\d{3,4}$/.test(cardCvv.value) ? "" : "Введите 3 или 4 цифры CVV.");
+    }
     checkoutForm.querySelectorAll("input, textarea").forEach((field) => {
       field.setAttribute("aria-invalid", String(!field.checkValidity()));
     });
     if (!checkoutForm.checkValidity()) {
-      checkoutError.textContent = "Проверь обязательные поля и введи полный номер телефона.";
+      checkoutError.textContent = "Проверь обязательные поля, телефон и данные карты.";
       checkoutError.hidden = false;
       checkoutForm.reportValidity();
       return;
@@ -226,12 +297,53 @@
     checkoutError.hidden = true;
 
     const name = checkoutForm.elements.name.value.trim();
-    const orderNumber = `СМ-${String(Date.now()).slice(-6)}`;
-    document.querySelector("[data-order-success-text]").textContent = `${name}, заказ ${orderNumber} оформлен. Мы позвоним на ${phoneInput.value}, чтобы подтвердить детали.`;
-    orderCompleted = true;
-    store.clearCart();
-    checkoutForm.reset();
-    success.scrollIntoView({ behavior: "smooth", block: "center" });
+    const cardDigits = cardNumber.value.replace(/\D/g, "");
+    const submitButton = checkoutForm.querySelector('button[type="submit"]');
+    submitButton.disabled = true;
+    try {
+      const response = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customer: {
+            name,
+            phone: phoneInput.value,
+            agreement: checkoutForm.elements.agreement.checked,
+          },
+          delivery: {
+            method: checkoutForm.elements.delivery.value,
+            address: checkoutForm.elements.address.value.trim(),
+            comment: checkoutForm.elements.comment.value.trim(),
+          },
+          items: store.readCart(),
+          promoCode: promoApplied ? "СЛАДКО" : "",
+          paymentMethod: checkoutForm.elements.paymentMethod.value,
+          paymentCard: isOnline ? {
+            brand: cardBrand(cardDigits),
+            last4: cardDigits.slice(-4),
+            expiry: cardExpiry.value,
+            holder: cardHolder.value.trim(),
+          } : null,
+          total: getTotals().total,
+        }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "Сервер не смог сохранить заказ.");
+
+      const paymentText = result.cardMask ? ` Оплата картой ${result.cardMask}.` : "";
+      document.querySelector("[data-order-success-text]").textContent = `${name}, заказ ${result.orderNumber} оформлен.${paymentText} Мы позвоним на ${phoneInput.value}, чтобы подтвердить детали.`;
+      orderCompleted = true;
+      store.clearCart();
+      checkoutForm.reset();
+      updatePaymentFields();
+      window.dispatchEvent(new CustomEvent("candyordercreated"));
+      success.scrollIntoView({ behavior: "smooth", block: "center" });
+    } catch (error) {
+      checkoutError.textContent = `Не удалось оформить заказ: ${error.message} Попробуй ещё раз.`;
+      checkoutError.hidden = false;
+    } finally {
+      submitButton.disabled = false;
+    }
   });
 
   window.addEventListener("sweetcartchange", render);
