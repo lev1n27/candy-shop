@@ -44,6 +44,7 @@
   }
 
   async function syncServerCart() {
+    if (window.location.hostname.endsWith(".github.io")) return;
     try {
       const response = await fetch("/api/cart");
       if (response.status === 401) {
