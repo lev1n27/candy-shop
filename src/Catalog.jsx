@@ -26,7 +26,7 @@ function Chip({ active, children, ...props }) {
     aria-pressed={active} {...props}>{children}</button>
 }
 
-function Product({ item, favorite, compared, onFavorite, onCompare }) {
+function Product({ item, favorite, onFavorite }) {
   const url = 'product.html?id=' + item.id
   return <article className="product-card" onClick={event => {
     if (!event.target.closest('button,a')) location.href = url
@@ -47,7 +47,6 @@ function Product({ item, favorite, compared, onFavorite, onCompare }) {
       <a className="product-card__more" href={url}>Состав, вкусы и КБЖУ →</a>
       <div className="catalog-actions">
         <Chip active={favorite} onClick={onFavorite}>{favorite ? '♥ В избранном' : '♡ В избранное'}</Chip>
-        <Chip active={compared} onClick={onCompare}>{compared ? '✓ В сравнении' : 'Сравнить'}</Chip>
       </div>
       <div className="product-card__bottom">
         <div className="product-card__price-wrap">
@@ -60,25 +59,6 @@ function Product({ item, favorite, compared, onFavorite, onCompare }) {
   </article>
 }
 
-function Comparison({ ids, remove }) {
-  if (!ids.length) return null
-  return <section className="comparison">
-    <h2>Сравнение наборов ({ids.length})</h2>
-    {ids.length === 1 && <p>Выбери ещё один набор для сравнения.</p>}
-    <div className="compare-grid">
-      {ids.map(id => {
-        const item = sets.find(s => s.id === id)
-        return <div key={id}>
-          <h3>{item.name}</h3>
-          <strong>{formatPrice(item.price)} · {item.weight} г</strong>
-          <p>{flavors(item)}</p>
-          <button className="filter-chip" onClick={() => remove(id)}>Убрать из сравнения</button>
-        </div>
-      })}
-    </div>
-  </section>
-}
-
 function Catalog() {
   const initial = new URLSearchParams(location.search).get('filter')
   const [category, setCategory] = useState(Object.hasOwn(categories, initial) ? initial : 'all')
@@ -88,8 +68,6 @@ function Catalog() {
   const [onlySaved, setOnlySaved] = useState(false)
   const [saved, setSaved] = useState(readFavorites)
   const [warning, setWarning] = useState(false)
-  const [comparison, setComparison] = useState([])
-  const compare = id => setComparison(ids => toggle(ids, id))
 
   function save(id) {
     const next = toggle(saved, id)
@@ -148,12 +126,11 @@ function Catalog() {
       <button className="filter-chip" onClick={reset}>Сбросить фильтры</button>
     </div>
     {warning && <p role="alert">Не удалось сохранить избранное в браузере.</p>}
-    <Comparison ids={comparison} remove={compare} />
     <p className="catalog-count" aria-live="polite">Показано наборов: {items.length}</p>
     {items.length ? <div className="product-grid" id="catalog-grid">
       {items.map(item => <Product key={item.id} item={item}
-        favorite={saved.includes(item.id)} compared={comparison.includes(item.id)}
-        onFavorite={() => save(item.id)} onCompare={() => compare(item.id)} />)}
+        favorite={saved.includes(item.id)}
+        onFavorite={() => save(item.id)} />)}
     </div> : <div className="catalog-empty">
       <h2>Таких наборов пока нет</h2><p>Попробуй другой фильтр или собери собственный микс.</p>
       <a className="button button--primary" href="mix.html">Собрать микс</a>
