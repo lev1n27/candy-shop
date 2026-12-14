@@ -1,0 +1,19 @@
+{
+  "name": "candy-shop",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite build && vite --open /catalog.html",
+    "watch": "vite build --watch",
+    "build": "vite build",
+    "preview": "vite --open /catalog.html"
+  },
+  "dependencies": {
+    "@vitejs/plugin-react": "latest",
+    "vite": "latest",
+    "react": "latest",
+    "react-dom": "latest"
+  },
+  "devDependencies": {}
+}

@@ -4599,3 +4599,38 @@ button.builder-cell:focus-visible .builder-cell__sign {
     gap: 12px;
   }
 }
+
+.catalog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 20px;
+}
+.catalog-actions input {
+  flex: 1 1 190px;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 16px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+.catalog-actions input[type=number] { flex: 0 1 150px; }
+.product-card .catalog-actions button { padding: 8px 10px; font-size: 12px; }
+.comparison { margin-block: 24px; }
+.compare-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+.compare-grid > div {
+  display: grid;
+  gap: 10px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--paper);
+}
+.compare-grid button { align-self: end; }
